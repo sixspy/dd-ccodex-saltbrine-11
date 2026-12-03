@@ -290,6 +290,11 @@ def crystal_list(qualified_only: bool = False, _: SessionTicket = Depends(requir
     return {"items": crystal_flow.list_certs(only_qualified=qualified_only)}
 
 
+@app.get("/api/crystal/promote-receipt/{brine_seal_id}")
+def crystal_promote_receipt(brine_seal_id: int, _: SessionTicket = Depends(require_reader)):
+    return crystal_flow.promote_receipt(brine_seal_id)
+
+
 @app.post("/api/crystal/issue")
 def crystal_issue(body: GradeBody, ticket: SessionTicket = Depends(require_writer)):
     try:

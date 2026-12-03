@@ -208,13 +208,25 @@ class SaltbrineStore:
 
     def audit(self, action: str, entity: str, entity_id: Optional[int], actor: str, detail: Dict[str, Any]) -> None:
         with self.transaction() as conn:
-            conn.execute(
-                """
-                INSERT INTO sb_audit_trail(action, entity, entity_id, actor, detail_json, logged_at)
-                VALUES (?,?,?,?,?,?)
-                """,
-                (action, entity, entity_id, actor, json.dumps(detail, ensure_ascii=False), self.now_iso()),
-            )
+            self.audit_in(conn, action, entity, entity_id, actor, detail)
+
+    def audit_in(
+        self,
+        conn: sqlite3.Connection,
+        action: str,
+        entity: str,
+        entity_id: Optional[int],
+        actor: str,
+        detail: Dict[str, Any],
+    ) -> None:
+        """在既有事务内落编年（与业务写入同生共死，整段失败则编年不留残笔）。"""
+        conn.execute(
+            """
+            INSERT INTO sb_audit_trail(action, entity, entity_id, actor, detail_json, logged_at)
+            VALUES (?,?,?,?,?,?)
+            """,
+            (action, entity, entity_id, actor, json.dumps(detail, ensure_ascii=False), self.now_iso()),
+        )
 
     def fetch_all(self, sql: str, params: Tuple = ()) -> List[Dict[str, Any]]:
         cur = self.connection().execute(sql, params)

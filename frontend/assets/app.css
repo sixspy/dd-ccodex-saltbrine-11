@@ -313,6 +313,37 @@ table.sb-table {
   display: none !important;
 }
 
+/* 升正条：铁闩传感器回执同窗 */
+.sb-promote-bar {
+  padding: 0.6rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--sb-border);
+}
+
+/* 灰布：铁闩未落，分级栏写口封盖 */
+.sb-cloth-grey {
+  background: repeating-linear-gradient(45deg, #e3e0da, #e3e0da 10px, #d8d4cc 10px, #d8d4cc 20px);
+  color: #5c574f;
+  border-style: dashed;
+}
+
+.sb-cloth-off {
+  background: #e4f0e8;
+  border: 1px solid #9bc4a8;
+  color: #1e5631;
+}
+
+#sb-grade-form select:disabled,
+#sb-grade-form input:disabled,
+#sb-grade-form button:disabled {
+  background: #e3e0da;
+  color: #8a857b;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
 .sb-footnote {
   font-size: 0.8rem;
   color: var(--sb-muted);

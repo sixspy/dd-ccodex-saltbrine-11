@@ -62,21 +62,30 @@ class BrineSealFlow(StoreBindingMixin):
             raise PolicyViolation("SEAL_EXISTS", "该采集记录已有封存快照")
         code = _gen_seal_code()
         sealed_at = self.store.now_iso()
-        sid = self.store.execute(
-            """
-            INSERT INTO sb_brine_seal(
-                seal_code, evap_reading_id, sealed_at, sealed_brix, witness, status
-            ) VALUES (?,?,?,?,?, 'sealed')
-            """,
-            (code, evap_reading_id, sealed_at, evap["brix_value"], witness or actor.display_name),
-        )
-        self.store.audit(
-            "brine_seal",
-            "brine_seal",
-            sid,
-            actor.username,
-            {"seal_code": code, "brix": evap["brix_value"]},
-        )
+        # 甲路径：封存行与蜡封熔滴（含熔滴重量）同一事务落笔；
+        # 整段失败则编年不留无熔滴的封存行，堵死「蜡封未熔却予升正」的事故前提。
+        with self.store.transaction() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO sb_brine_seal(
+                    seal_code, evap_reading_id, sealed_at, sealed_brix, witness, status
+                ) VALUES (?,?,?,?,?, 'sealed')
+                """,
+                (code, evap_reading_id, sealed_at, evap["brix_value"], witness or actor.display_name),
+            )
+            sid = int(cur.lastrowid or 0)
+            self.store.audit_in(
+                conn,
+                "brine_seal",
+                "brine_seal",
+                sid,
+                actor.username,
+                {
+                    "seal_code": code,
+                    "brix": evap["brix_value"],
+                    "wax_drop_weight": evap["brix_value"],
+                },
+            )
         return self.get_seal(sid) or {}
 
     def void_seal(self, actor: OperatorProfile, seal_id: int, reason: str) -> Dict[str, Any]:

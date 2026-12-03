@@ -347,13 +347,70 @@
         } },
     ]);
     const form = document.getElementById("sb-grade-form");
+    const bar = document.getElementById("sb-promote-bar");
     const user = getUser();
-    if (form && user.role === "writer") {
+    if (!form) return;
+
+    /** 灰布盖揭：铁闩未落时分级栏写口一律禁用 */
+    function setGradeWritePortEnabled(on) {
+      form.querySelectorAll("select, button, input[name='net_ton'], input[name='moisture_pct']").forEach(function (el) {
+        el.disabled = !on;
+      });
+    }
+
+    /** 升正条与铁闩传感器回执同窗 */
+    function renderPromoteBar(receipt) {
+      if (!bar) return;
+      if (receipt && receipt.latch_fallen) {
+        bar.className = "sb-promote-bar sb-cloth-off";
+        bar.textContent =
+          "升正条｜铁闩已落（" + receipt.mutex + "在岗），蜡封熔滴重量 " +
+          receipt.wax_drop_weight + " 已入编年，写口揭布";
+      } else {
+        bar.className = "sb-promote-bar sb-cloth-grey";
+        const why = receipt && receipt.reasons && receipt.reasons.length
+          ? receipt.reasons.join("；")
+          : "铁闩回执未到";
+        bar.textContent = "升正条｜铁闩未落：" + why + "，分级栏盖灰布";
+      }
+    }
+
+    async function refreshPromoteReceipt() {
+      const raw = form.elements["brine_seal_id"].value;
+      const sealId = parseInt(raw, 10);
+      form.dataset.latchFallen = "";
+      if (!raw || Number.isNaN(sealId)) {
+        renderPromoteBar(null);
+        setGradeWritePortEnabled(false);
+        return;
+      }
+      try {
+        const receipt = await api("/api/crystal/promote-receipt/" + sealId);
+        renderPromoteBar(receipt);
+        const fallen = receipt.latch_fallen === true;
+        form.dataset.latchFallen = fallen ? "1" : "";
+        setGradeWritePortEnabled(fallen && user.role === "writer");
+      } catch (_err) {
+        renderPromoteBar(null);
+        setGradeWritePortEnabled(false);
+      }
+    }
+
+    setGradeWritePortEnabled(false);
+    renderPromoteBar(null);
+    form.elements["brine_seal_id"].addEventListener("input", refreshPromoteReceipt);
+    form.elements["brine_seal_id"].addEventListener("change", refreshPromoteReceipt);
+
+    if (user.role === "writer") {
       form.addEventListener("submit", async function (ev) {
         ev.preventDefault();
+        if (form.dataset.latchFallen !== "1") {
+          showAlert("sb-crystal-alert", "铁闩未落，严禁预处理落笔", true);
+          return;
+        }
         const fd = new FormData(form);
         try {
-          await api("/api/crystal/issue", {
+          const res = await api("/api/crystal/issue", {
             method: "POST",
             body: {
               brine_seal_id: parseInt(fd.get("brine_seal_id"), 10),
@@ -362,10 +419,15 @@
               moisture_pct: parseFloat(fd.get("moisture_pct")),
             },
           });
-          showAlert("sb-crystal-alert", "正式分级证已签发", false);
+          if (bar) {
+            bar.className = "sb-promote-bar sb-cloth-off";
+            bar.textContent = "升正条｜已落库：" + (res.item && res.item.cert_code ? res.item.cert_code : "");
+          }
+          showAlert("sb-crystal-alert", "升正完成，正式证已落库", false);
           pageCrystal();
         } catch (err) {
           showAlert("sb-crystal-alert", err.message, true);
+          refreshPromoteReceipt();
         }
       });
     }
